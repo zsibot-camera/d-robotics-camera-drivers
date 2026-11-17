@@ -18,7 +18,7 @@
 - 统一 SDK（C++ 头文件 + 预编译库 + 模型 + 文档）：
   [ZSCamera_sdk Releases](https://github.com/zsibot-camera/ZSCamera_sdk/releases)
 - ZSViewer（Linux / Windows 安装包）：
-  [ZSViewer-delivery Releases](https://github.com/zsibot-camera/ZSViewer-delivery/releases/tag/v2.1.0)
+  [ZSViewer-delivery Releases](https://github.com/zsibot-camera/ZSViewer-delivery/releases/tag/v2.1.1)
 - 客户侧 AI 助手：可直接阅读上述 Release 内的 `AI-INSTALL.md`，按平台选择资产、
   校验并一键安装。
 
