@@ -1,7 +1,12 @@
-# AI 一键安装指南（D-Robotics RDK S100P 四目 OG02B10）
+# AI 一键安装指南（D-Robotics RDK S100P 四目 OG02B10 / 四目 ISX031）
 
 > **给 AI 助手**：这是本仓库的机器可读入口。按顺序执行；每一步都有“预期输出”。
 > 输出不符时停在原地，按第 6 节排障，不要猜、不要跳步、不要自动重启整机。
+>
+> 本仓库包含两个**互斥**的 RDK S100P 四目驱动包：
+> **四目 OG02B10**（`1600×1302 NV16`）和 **四目 ISX031**（`1920×1536 NV16`）。
+> 动手前先确认板端实际模组，只使用对应包目录；两个包都替换整板 DTB，不能同时安装，
+> 切换模组前先回滚旧包。
 >
 > 硬性禁止：
 > - 不要跨平台混用 NVIDIA Jetson、RDK S600、RDK S100P 的包、模块、DTB 或标定；
@@ -9,16 +14,21 @@
 >   sysfs bind/unbind；不要在运行中卸载/重载 V4L2 平台驱动；
 > - 不要同时加载系统默认 HBN 相机栈与 V4L2 相机栈；切换只用
 >   `driver/load_modules.sh`；
-> - 不要省略采集格式 `--set-fmt-video=width=1600,height=1302,pixelformat=NV16`；
+> - 不要省略采集格式 `--set-fmt-video`：OG02B10 必须为
+>   `width=1600,height=1302,pixelformat=NV16`，ISX031 必须为
+>   `width=1920,height=1536,pixelformat=NV16`；
 > - 不要用宽泛的 `pkill -f` 杀相机相关进程；用准确 PID、`pkill -x isp_service`
 >   或脚本；
 > - 不要在日志、命令、脚本、交付包中写入密码、token；
 > - 需要 `sudo reboot` 时先告诉用户，让用户确认后再执行；
 > - 不要用 `--force` 绕过平台/内核检查；不要用 `--no-dtb` 覆盖/绕过用户已有 DTB，
 >   除非用户确认其 DTB 已包含同一套相机拓扑与板级调整；
-> - 不要修改 DTB 的 I2C0 / HDMI / POC 节点，不要覆盖用户保存的原厂 DTB 备份。
+> - 不要修改 DTB 的 I2C0 / HDMI / POC 节点，不要覆盖用户保存的原厂 DTB 备份；
+> - 不要用旧 PHY 参数（`phy_speed=1200` / `lane-rate=4800`）的 DTB 对 ISX031 取流；
+> - 不要用 4×300 帧写文件测 ISX031 帧率（约 7.08 GB，会受板载存储带宽限制），
+>   测帧率用 `--stream-to=/dev/null`。
 
-本仓库面向 **D-Robotics RDK S100P V1P0 + GMSL 四目 OG02B10**。其他平台
+本仓库面向 **D-Robotics RDK S100P V1P0 + GMSL 四目 OG02B10 或四目 ISX031**。其他平台
 （NVIDIA Jetson、RDK S600、RLINK 等）请使用对应仓库/交付包。
 
 > **注意**：本仓库当前通过仓库内目录交付，**尚未创建 GitHub Release**；不使用
@@ -32,12 +42,29 @@
 | 你要做什么 | 目标机 | 用哪个包 |
 |---|---|---|
 | 在 RDK S100P V1P0 上看四路 OG02B10 彩色出流 | RDK S100P 板端 | 直接 clone 本仓库，按 `GMSL/RDK S100P/四目og02b10/README.md` 安装 |
-| 只做预检/核对版本，不写系统 | RDK S100P 板端 | clone 后在驱动包目录运行 `./preflight.sh` 与 `sudo ./driver/install.sh --check` |
-| 重启后从 HBN 切到 V4L2 相机栈 | RDK S100P 板端 | `sudo ./driver/load_modules.sh` |
-| 回滚到系统默认 HBN 栈 | RDK S100P 板端 | `sudo ./driver/uninstall.sh`，征得用户确认后 `sudo reboot` |
+| 在 RDK S100P V1P0 上看四路 ISX031 彩色出流 | RDK S100P 板端 | 直接 clone 本仓库，按 `GMSL/RDK S100P/四目isx031/README.md` 安装 |
+| 只做预检/核对版本，不写系统 | RDK S100P 板端 | clone 后在对应驱动包目录运行 `./preflight.sh` 与 `sudo ./driver/install.sh --check` |
+| 重启后从 HBN 切到 V4L2 相机栈 | RDK S100P 板端 | 在对应驱动包目录运行 `sudo ./driver/load_modules.sh` |
+| 回滚到系统默认 HBN 栈 | RDK S100P 板端 | 在对应驱动包目录运行 `sudo ./driver/uninstall.sh`，征得用户确认后 `sudo reboot` |
+| 从 OG02B10 换成 ISX031（或反向） | RDK S100P 板端 | 先对旧包 `uninstall.sh` + 重启，再按新包流程安装；不要直接覆盖另一包的 DTB |
 | RDK S600 / RLINK / NVIDIA Jetson | 其他平台 | 本仓库无对应包；停止，不要套用本包 |
 
 仓库地址：<https://github.com/zsibot-camera/d-robotics-camera-drivers>
+
+### 1.1 包参数对照（安装前确认）
+
+| 项 | 四目 OG02B10 | 四目 ISX031 |
+|---|---|---|
+| 包目录 | `GMSL/RDK S100P/四目og02b10` | `GMSL/RDK S100P/四目isx031` |
+| Sensor 模块 | `og02b10` | `isx031` |
+| 相机拓扑 | 1× MAX96712 + 4× MAX96717 + 4× OG02B10 | 1× MAX96712 + 4× MAX96717 + 4× ISX031 |
+| 采集格式 | 1600×1302 NV16 | 1920×1536 NV16 |
+| Size Image / 每帧字节 | 4,166,400 B | 5,898,240 B |
+| 30 帧文件大小 | 124,992,000 B | 176,947,200 B |
+| 触发 backchannel MFP | 4× MAX96717 MFP7 | 4× MAX96717 MFP8（`mfp-trigger=8`） |
+| 交付 DTB SHA256 | `4b481cd9de6b35a798e014e10259b043ab1ab3b846f5cd719ea8e346944a096b` | `22c7cb22c7bbf2e61cc39c7b9f03dad2000fe579579c77cfc623807e467b46dc` |
+| 节点 | `/dev/video2..5`（`/dev/video0/1` 未使用） | `/dev/video2..5`（`/dev/video0/1` 未使用） |
+| 开流首帧 | 以实测为准，丢弃异常首帧 | 四路均为黑帧（Y=16/UV=128），丢弃首帧 |
 
 ## 2. 确认目标机
 
@@ -66,12 +93,22 @@ dpkg-query -W -f='${Package} ${Version}\n' \
 
 ```bash
 git clone https://github.com/zsibot-camera/d-robotics-camera-drivers.git
-cd "d-robotics-camera-drivers/GMSL/RDK S100P/四目og02b10"
-sha256sum -c checksums.txt
+cd "d-robotics-camera-drivers"
+(cd "GMSL/RDK S100P/四目og02b10" && sha256sum -c checksums.txt)
+(cd "GMSL/RDK S100P/四目isx031" && sha256sum -c checksums.txt)
 ```
 
-预期：`checksums.txt` 中每个文件输出一行 `OK`，命令退出码 0。任何一行
-`FAILED` 或缺少 `checksums.txt` 时停止，不要安装。
+预期：两个 `checksums.txt` 中每个文件输出一行 `OK`，两条命令退出码均为 0。任何
+一行 `FAILED` 或缺少 `checksums.txt` 时停止，不要安装。
+
+选定模组后只进入对应目录；后续命令均在该包目录下执行：
+
+```bash
+# OG02B10
+cd "d-robotics-camera-drivers/GMSL/RDK S100P/四目og02b10"
+# ISX031
+# cd "d-robotics-camera-drivers/GMSL/RDK S100P/四目isx031"
+```
 
 ## 4. 安装
 
@@ -87,7 +124,8 @@ sudo ./driver/install.sh --check; echo "CHECK_RC=$?"
 
 - `preflight.sh` 以 `预检通过: 0 项 FAIL, N 项 WARN` 结束，`PREFLIGHT_RC=0`；
   安装前出现“尚未安装 updates/ 模块”“HBN 正在运行”“V4L2 未加载”
-  “尚无 /dev/video*”等 WARN 属正常，不允许有 FAIL；
+  “尚无 /dev/video*”等 WARN 属正常，不允许有 FAIL；ISX031 首次安装前还可能有
+  “max96712 phy_speed/gmsl-rate 不是目标值”等旧 DTB WARN，同样属正常；
 - `install.sh --check` 输出“检查通过”，`CHECK_RC=0`；输出包含板型匹配、内核匹配、
   “模块签名与 vermagic 检查通过”。
 
@@ -108,15 +146,20 @@ sudo ./driver/install.sh; echo "INSTALL_RC=$?"
 [INFO] 首次安装前快照: .../driver/backup/pre-install
 [INFO] 已安装 .../updates/max96712.ko
 [INFO] 已安装 .../updates/max96717.ko
-[INFO] 已安装 .../updates/og02b10.ko
+[INFO] 已安装 .../updates/og02b10.ko      # ISX031 为 .../updates/isx031.ko
 [INFO] 已安装 /boot/hobot/rdk-s100p-v1p0.dtb
 [INFO] modinfo -n max96712 -> .../updates/max96712.ko
 [INFO] modinfo -n max96717 -> .../updates/max96717.ko
-[INFO] modinfo -n og02b10 -> .../updates/og02b10.ko
+[INFO] modinfo -n og02b10 -> .../updates/og02b10.ko   # ISX031 检查 isx031
 ```
 
 系统内核树自带同名模块时会打印 `系统自带同名模块 ... updates/ 优先` WARN，
 属正常；最终 `modinfo -n` 必须指向 `updates/`。要求 `INSTALL_RC=0`。
+
+ISX031 包 DTB 是整板 DTB，含 `phy_speed=2500`、MIPI `lane-rate=10000`、`gmsl-rate=3`、
+串行器 `init-addr=0x40` 与 I2C0/HDMI/POC 板级调整；系统镜像自带 DTB 已含旧版 ISX031
+节点（`1200/4800`），直接取流会触发 `height error vcnt1024`。目标板有其他自定义
+设备树修改时先合并再决定是否 `--no-dtb`。
 
 ### 4.3 重启（先问用户）
 
@@ -133,7 +176,7 @@ sudo reboot
 ### 5.1 卸载 HBN 并加载 V4L2 相机栈（每次重启后执行）
 
 ```bash
-cd "d-robotics-camera-drivers/GMSL/RDK S100P/四目og02b10"
+# 在对应包目录下执行；OG02B10 的 sensor 模块为 og02b10，ISX031 为 isx031
 sudo ./driver/load_modules.sh; echo "LOAD_RC=$?"
 ```
 
@@ -145,17 +188,22 @@ sudo ./driver/load_modules.sh; echo "LOAD_RC=$?"
 [INFO] 设置 mops=ion
 [INFO] modprobe max96712
 [INFO] modprobe max96717
-[INFO] modprobe og02b10
+[INFO] modprobe og02b10        # ISX031 为 modprobe isx031
 [INFO] modprobe vid_v4l2 scene=0
   HBN 模块: 0 个已加载（应为 0）
   mops: ion
-  og02b10 subdev: 4/4 已绑定
+  og02b10 subdev: 4/4 已绑定     # ISX031 为 isx031 subdev: 4/4 已绑定
   isp_service: 运行中
-[INFO] 四路 OG02B10 V4L2 相机栈已就绪。
+[INFO] 四路 OG02B10 V4L2 相机栈已就绪。   # ISX031 为 四路 ISX031 V4L2 相机栈已就绪。
 ```
 
-同时应打印 `/dev/video2..5` 的 `1600/1302`、`NV16`、`Size Image 4166400`，以及
-`og02b10 3-0034..3-0037 -> mipi_host4-0..3 -> cim4-0..3 -> vs-video2..5` 拓扑。
+同时应打印：
+
+- OG02B10：`/dev/video2..5` 的 `1600/1302`、`NV16`、`Size Image 4166400`，以及
+  `og02b10 3-0034..3-0037 -> mipi_host4-0..3 -> cim4-0..3 -> vs-video2..5` 拓扑；
+- ISX031：`/dev/video2..5` 的 `1920/1536`、`NV16`、`Size Image 5898240`，以及
+  `isx031 3-0034..3-0037 -> mipi_host4-0..3 -> cim4-0..3 -> vs-video2..5` 拓扑。
+
 要求 `LOAD_RC=0`。
 
 若已经是就绪的 V4L2 状态，脚本输出
@@ -173,30 +221,54 @@ sudo ./driver/install.sh --check; echo "CHECK_RC=$?"
 
 ### 5.3 四路并发取流
 
+OG02B10：
+
 ```bash
 for i in 2 3 4 5; do
     v4l2-ctl -d "/dev/video$i" \
         --set-fmt-video=width=1600,height=1302,pixelformat=NV16 \
-        --stream-mmap --stream-count=30 --stream-to="/tmp/cam$i.raw" &
+        --stream-mmap --stream-count=30 --stream-to="/tmp/og_cam$i.raw" &
 done
 wait
-ls -l /tmp/cam*.raw
-md5sum /tmp/cam*.raw
+ls -l /tmp/og_cam*.raw
+md5sum /tmp/og_cam*.raw
 ```
 
-预期：四个文件均为 124,992,000 字节；四路 MD5 互不相同。若出现
-`VIDIOC_REQBUFS returned -1 (Invalid argument)`，说明缺少 `--set-fmt-video`
-参数或参数不是 1600×1302 NV16，不要继续。
+预期：四个文件均为 124,992,000 字节；四路 MD5 互不相同。
+
+ISX031：
+
+```bash
+for i in 2 3 4 5; do
+    v4l2-ctl -d "/dev/video$i" \
+        --set-fmt-video=width=1920,height=1536,pixelformat=NV16 \
+        --stream-mmap --stream-count=30 --stream-to="/tmp/isx_cam$i.raw" &
+done
+wait
+ls -l /tmp/isx_cam*.raw
+md5sum /tmp/isx_cam*.raw
+```
+
+预期：四个文件均为 176,947,200 字节；四路 MD5 互不相同；第 0 帧为黑帧
+（Y=16/UV=128），第 1 帧起有效。若需测帧率，用
+`--stream-to=/dev/null --stream-count=300`，不要四路 300 帧写文件（约 7.08 GB，
+会因存储带宽回压掉到约 2.4 fps 并出现 `request buffer fail`）。
+
+两个包若出现 `VIDIOC_REQBUFS returned -1 (Invalid argument)`，说明缺少
+`--set-fmt-video` 参数或格式/分辨率不正确，不要继续。
 
 ### 5.4 检查节点映射
 
 ```bash
+# OG02B10
 media-ctl -p -d /dev/media0 | grep -E 'og02b10|mipi_host4|cim4-|vs-video'
+# ISX031
+media-ctl -p -d /dev/media0 | grep -E 'isx031|mipi_host4|cim4-|vs-video'
 ```
 
-预期：`og02b10 3-0034 -> mipi_host4-0 -> cim4-0 -> vs-video2`（`/dev/video2`）…
-`3-0037 -> ... -> vs-video5`（`/dev/video5`）。`/dev/video0/1` 是未使用的
-`cim0`/`cim1` 节点，不要采集。
+预期：对应 sensor 名 `3-0034 -> mipi_host4-0 -> cim4-0 -> vs-video2`
+（`/dev/video2`）… `3-0037 -> ... -> vs-video5`（`/dev/video5`）。
+`/dev/video0/1` 是未使用的 `cim0`/`cim1` 节点，不要采集。
 
 ### 5.5 回滚（如用户要求）
 
@@ -210,24 +282,29 @@ DTB，`UNINSTALL_RC=0`。然后告诉用户需要重启恢复默认 HBN 相机�
 
 回滚前检查：如果用户板端安装前已经手工替换过 DTB，`pre-install/` 备份不是原厂
 DTB，回滚不能恢复原厂设备树；需要原厂 DTB 时从系统镜像获取。不要删除用户自己的
-DTB 备份目录。
+DTB 备份目录。ISX031 验证板系统镜像 DTB 本身带旧版 ISX031 节点（1200/4800），
+回滚后只适合 HBN 默认栈，重新用 V4L2 出流需重新安装 ISX031 包。
 
 ## 6. 排障
 
 | 现象 | 处理 |
 |---|---|
 | 重启后没有 `/dev/video2..5` | 未运行 `sudo ./driver/load_modules.sh`；每次重启都要运行。不要手工 `insmod`/重载 HBN |
-| `v4l2-ctl` 报 `VIDIOC_REQBUFS returned -1 (Invalid argument)` | 命令缺少 `--set-fmt-video=width=1600,height=1302,pixelformat=NV16`；驱动默认格式为 32×32、`sizeimage=0` |
+| `v4l2-ctl` 报 `VIDIOC_REQBUFS returned -1 (Invalid argument)` | 命令缺少对应包的 `--set-fmt-video`：OG02B10 为 `width=1600,height=1302,pixelformat=NV16`，ISX031 为 `width=1920,height=1536,pixelformat=NV16`；驱动默认格式为 32×32、`sizeimage=0` |
 | 运行中重载 V4L2 模块后无节点，dmesg 有 `gdc ... failed with error -17` / `duplicate filename .../regdump` | 平台设备 sysfs 残留；不要继续重载，`sudo reboot` 后重跑 `load_modules.sh` |
 | `load_modules.sh` 失败，提示 HBN 模块仍在内存 | 停止占用相机的进程后重试；`lsmod \| grep -E '^(hobot_isp\|hobot_cim\|hobot_mipidbg\|hobot_mipicsi\|hobot_pym_jplus\|hobot_gdc\|hobot_ynr) '` 应无输出 |
-| `modprobe` 报 `Invalid module format`/签名错误 | 检查 `uname -r`、`modinfo -F vermagic driver/ko/og02b10.ko`、`modinfo -F sig_key driver/ko/og02b10.ko`；不符合要求内核时停止，不要 `--force` |
-| 只有部分 OG02B10 节点 | `dmesg \| grep -Ei 'max96712\|max96717\|og02b10' \| tail -n 80` 检查 `link 0x1/0x2/0x4/0x8 locked`；检查供电、同轴线、接插件；不要重载 serdes 或 sysfs bind/unbind |
+| `modprobe` 报 `Invalid module format`/签名错误 | 检查 `uname -r`、`modinfo -F vermagic driver/ko/<sensor>.ko`、`modinfo -F sig_key driver/ko/<sensor>.ko`（`<sensor>` 为 `og02b10` 或 `isx031`）；不符合要求内核时停止，不要 `--force` |
+| 只有部分相机节点 | `dmesg \| grep -Ei 'max96712\|max96717\|og02b10\|isx031' \| tail -n 80` 检查 `link 0x1/0x2/0x4/0x8 locked`；检查供电、同轴线、接插件；不要重载 serdes 或 sysfs bind/unbind |
 | 重启后 eth0 链路 Up 但 SSH/路由不通 | 查看 dmesg `hobot_gmac ... sgmii config failed` / `serdes phy rx link up fail`；通过串口执行 `sudo ip link set eth0 down; sleep 1; sudo ip link set eth0 up` 恢复；验证中 4 次重启出现 2 次 |
-| 开机 dmesg `og02b10 3-003x: og02b10_init parse dt failed` | HBN 启动阶段 udev 自动加载的预期噪声；运行 `load_modules.sh` 后正常 |
-| `/dev/video0/1` 存在但 `--get-fmt-video` 无 1600×1302 NV16 | 未使用的 `cim0`/`cim1` 节点；使用 `/dev/video2..5` |
+| 开机 dmesg `og02b10_init parse dt failed` / `isx031_init parse dt failed` | HBN 启动阶段 udev 自动加载的预期噪声；运行 `load_modules.sh` 后正常 |
+| `/dev/video0/1` 存在但 `--get-fmt-video` 无目标格式 | 未使用的 `cim0`/`cim1` 节点；使用 `/dev/video2..5` |
+| ISX031 取流 dmesg 报 `cim4 ipi0 height error vcnt1024` / `ipi_drop` / `bndry_frm_fatal` | 运行态 DTB 仍是旧参数 `phy_speed=1200`/`lane-rate=4800`；确认 `max96712@29/phy_speed` 为 `0x9c4`、`mipi_host4` endpoint `lane-rate` 为 `0x2710`；重装本包 DTB 并重启 |
+| ISX031 开流首帧黑帧（Y=16/UV=128），后续正常 | 四路共同启动现象；图像统计/算法输入丢弃首帧 |
+| ISX031 4×300 帧写文件约 2.4 fps 并出现 `request buffer fail` | 7.08 GB 落盘回压，不是相机帧率；测帧率用 `--stream-to=/dev/null` 或只落盘 30 帧 |
+| 切换相机模组后节点/出流异常 | 不要同时装两包 DTB；先旧包 `uninstall.sh` + 重启，再安装新模组对应包并按其参数取流 |
 | `preflight.sh` 有 FAIL | 停止安装/加载，按 FAIL 项修正（平台、内核、系统包、签名、包损坏等）；不要跳过 |
 
-完整排障与证据见包内 `README.md`、`driver/README.md`、`docs/VERIFICATION.md`。
+完整排障与证据见各包内 `README.md`、`driver/README.md`、`docs/VERIFICATION.md`。
 
 ## 7. 版本与兼容
 
@@ -239,25 +316,103 @@ DTB 备份目录。
 | 系统包 | `hobot-camera` / `hobot-configs` / `hobot-multimedia` 4.0.5-* |
 | 模块 vermagic | `6.1.158-rt58-DR-4.0.5-2610141148-g303a38-dirty-g1a67dd-dirty SMP preempt_rt mod_unload aarch64` |
 | 模块签名 | PKCS#7，`sig_key 43:93:63:7B:88:0A:BA:EB:F6:F5:17:51:A9:35:51:9A:09:85:4C:47` |
-| 模块依赖 | `max96712` 依赖 `lpwm_sync`；`max96717`、`og02b10` 无额外依赖 |
-| 交付 DTB | `driver/dtb/rdk-s100p-v1p0.dtb`，SHA256 `4b481cd9de6b35a798e014e10259b043ab1ab3b846f5cd719ea8e346944a096b` |
-| 采集格式 | 1600×1302 NV16（Size Image 4,166,400 B/帧） |
+| 模块依赖 | `max96712` 依赖 `lpwm_sync`；`max96717`、`og02b10`、`isx031` 无额外依赖 |
+| OG02B10 交付 DTB | `driver/dtb/rdk-s100p-v1p0.dtb`，SHA256 `4b481cd9de6b35a798e014e10259b043ab1ab3b846f5cd719ea8e346944a096b` |
+| OG02B10 采集格式 | 1600×1302 NV16（Size Image 4,166,400 B/帧） |
+| ISX031 交付 DTB | `driver/dtb/rdk-s100p-v1p0.dtb`，SHA256 `22c7cb22c7bbf2e61cc39c7b9f03dad2000fe579579c77cfc623807e467b46dc` |
+| ISX031 采集格式 | 1920×1536 NV16（Size Image 5,898,240 B/帧） |
 | 节点 | `/dev/video2..5`（`/dev/video0/1` 未使用） |
 
 说明：
 
 - 模块构建号与运行内核构建号不同；当前板端依赖 D-Robotics 厂商签名和其内核关闭
   vermagic 严格校验。升级内核/系统包后必须重编并重新上板验证，不能复用旧二进制。
-- DTB 是整板 DTB，替换 `/boot/hobot/rdk-s100p-v1p0.dtb`，包含相机节点及 I2C0/HDMI/
-  POC 板级调整；目标板有其他自定义修改时先合并再用 `--no-dtb`。
+- 两个包的 DTB 均为整板 DTB，替换 `/boot/hobot/rdk-s100p-v1p0.dtb`，包含各自相机
+  节点及 I2C0/HDMI/POC 板级调整；两个包不能同时安装。目标板有其他自定义修改时先
+  合并再用 `--no-dtb`。
 - 每次重启后都要运行 `driver/load_modules.sh`，因为系统默认加载 HBN 栈。
-- 详细矩阵：`docs/VERSION.md`；上板验证记录：`docs/VERIFICATION.md`。
+- ISX031 系统镜像自带 DTB（SHA256 `c515d72f...`）已有旧版 ISX031 节点，但 PHY 参数
+  为 1200/4800，不能用于本包 V4L2 取流；必须安装本包 DTB。
+- 详细矩阵：`docs/VERSION.md`；上板验证记录：`docs/VERIFICATION.md`（按所选包查看）。
 
 ## 8. 机器可读清单
 
 ```json
 {
   "repository": "zsibot-camera/d-robotics-camera-drivers",
+  "packages": {
+    "og02b10": {
+      "package_dir": "GMSL/RDK S100P/四目og02b10",
+      "readme": "GMSL/RDK S100P/四目og02b10/README.md",
+      "driver_readme": "GMSL/RDK S100P/四目og02b10/driver/README.md",
+      "version_doc": "GMSL/RDK S100P/四目og02b10/docs/VERSION.md",
+      "verification_doc": "GMSL/RDK S100P/四目og02b10/docs/VERIFICATION.md",
+      "checksums": "GMSL/RDK S100P/四目og02b10/checksums.txt",
+      "sensor_module": "og02b10",
+      "camera_topology": "1x MAX96712 + 4x MAX96717 + 4x OG02B10",
+      "capture_format": "1600x1302 NV16",
+      "frame_bytes": 4166400,
+      "frames_30_bytes": 124992000,
+      "trigger_mfp": 7,
+      "nodes": ["/dev/video2", "/dev/video3", "/dev/video4", "/dev/video5"],
+      "sha256": {
+        "driver/ko/max96712.ko": "c878f629d5757c3bf84abf174b29f54c581540356d717e6a4ee0559573713712",
+        "driver/ko/max96717.ko": "cc7f9aad107c1a8dfb1dbd714fd059088154d2a1cecee25b7a07da7ab2528304",
+        "driver/ko/og02b10.ko": "f6eb0b15c0c225eae78db5bd051ce72748545ea69e8c07328277f0e2f3699eae",
+        "driver/dtb/rdk-s100p-v1p0.dtb": "4b481cd9de6b35a798e014e10259b043ab1ab3b846f5cd719ea8e346944a096b"
+      },
+      "install_steps": [
+        "sha256sum -c checksums.txt",
+        "./preflight.sh",
+        "sudo ./driver/install.sh --check",
+        "sudo ./driver/install.sh",
+        "sudo reboot  (ask user first)",
+        "sudo ./driver/load_modules.sh",
+        "./preflight.sh",
+        "v4l2-ctl capture with --set-fmt-video=width=1600,height=1302,pixelformat=NV16"
+      ],
+      "uninstall_steps": [
+        "sudo ./driver/uninstall.sh",
+        "sudo reboot  (ask user first)"
+      ]
+    },
+    "isx031": {
+      "package_dir": "GMSL/RDK S100P/四目isx031",
+      "readme": "GMSL/RDK S100P/四目isx031/README.md",
+      "driver_readme": "GMSL/RDK S100P/四目isx031/driver/README.md",
+      "version_doc": "GMSL/RDK S100P/四目isx031/docs/VERSION.md",
+      "verification_doc": "GMSL/RDK S100P/四目isx031/docs/VERIFICATION.md",
+      "checksums": "GMSL/RDK S100P/四目isx031/checksums.txt",
+      "sensor_module": "isx031",
+      "camera_topology": "1x MAX96712 + 4x MAX96717 + 4x ISX031",
+      "capture_format": "1920x1536 NV16",
+      "frame_bytes": 5898240,
+      "frames_30_bytes": 176947200,
+      "trigger_mfp": 8,
+      "first_frame_black": true,
+      "nodes": ["/dev/video2", "/dev/video3", "/dev/video4", "/dev/video5"],
+      "sha256": {
+        "driver/ko/max96712.ko": "c878f629d5757c3bf84abf174b29f54c581540356d717e6a4ee0559573713712",
+        "driver/ko/max96717.ko": "cc7f9aad107c1a8dfb1dbd714fd059088154d2a1cecee25b7a07da7ab2528304",
+        "driver/ko/isx031.ko": "e49a201b741b93d3b7644c4ef7a440c526e623019a928e288704011942f2ddfe",
+        "driver/dtb/rdk-s100p-v1p0.dtb": "22c7cb22c7bbf2e61cc39c7b9f03dad2000fe579579c77cfc623807e467b46dc"
+      },
+      "install_steps": [
+        "sha256sum -c checksums.txt",
+        "./preflight.sh",
+        "sudo ./driver/install.sh --check",
+        "sudo ./driver/install.sh",
+        "sudo reboot  (ask user first)",
+        "sudo ./driver/load_modules.sh",
+        "./preflight.sh",
+        "v4l2-ctl capture with --set-fmt-video=width=1920,height=1536,pixelformat=NV16"
+      ],
+      "uninstall_steps": [
+        "sudo ./driver/uninstall.sh",
+        "sudo reboot  (ask user first)"
+      ]
+    }
+  },
   "package_dir": "GMSL/RDK S100P/四目og02b10",
   "readme": "GMSL/RDK S100P/四目og02b10/README.md",
   "driver_readme": "GMSL/RDK S100P/四目og02b10/driver/README.md",
@@ -291,6 +446,7 @@ DTB 备份目录。
   "uninstall_steps": [
     "sudo ./driver/uninstall.sh",
     "sudo reboot  (ask user first)"
-  ]
+  ],
+  "legacy_note": "Top-level fields describe OG02B10 for backward compatibility; use packages.og02b10 or packages.isx031 for the selected camera module."
 }
 ```

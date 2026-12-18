@@ -4,12 +4,12 @@
 相机驱动、SDK 与上位机工具发布仓库。
 
 > 客户侧 AI 助手：直接阅读 [README-AI.md](README-AI.md)，按里面的命令校验并安装
-> RDK S100P 四目 OG02B10 驱动包。人类用户按下面的“交付包下载 / 快速开始”操作即可。
+> RDK S100P 四目 OG02B10 或四目 ISX031 驱动包。人类用户按下面的“交付包下载 / 快速开始”操作即可。
 
 ## 支持内容
 
 - **相机驱动**：RDK S600 / S100P 的 MIPI CSI 相机模组驱动
-  （RDK S100P 四目 OG02B10 驱动包已提供，见下方）
+  （RDK S100P 四目 OG02B10、四目 ISX031 驱动包已提供，见下方）
 - **统一 SDK**：[ZSCamera_sdk](https://github.com/zsibot-camera/ZSCamera_sdk) —
   C++17 相机与双目深度 SDK，覆盖 RV1126B / Orin NX / AGX Thor
 - **上位机工具**：[ZSViewer](https://github.com/zsibot-camera/ZSViewer-delivery) —
@@ -25,8 +25,8 @@
   [ZSViewer-delivery Releases](https://github.com/zsibot-camera/ZSViewer-delivery/releases/tag/v2.1.1)
 - 客户侧 AI 助手：可直接阅读上述 Release 内的 `AI-INSTALL.md`，按平台选择资产、
   校验并一键安装。
-- RDK S100P 四目 OG02B10 驱动包：仓库内目录交付，见下方“交付包下载”；AI 入口为
-  根目录 [README-AI.md](README-AI.md)。
+- RDK S100P 四目 OG02B10 / 四目 ISX031 驱动包：仓库内目录交付，见下方“交付包下载”；
+  AI 入口为根目录 [README-AI.md](README-AI.md)。
 
 ## 交付包下载
 
@@ -35,12 +35,16 @@
 
 | 交付物 | 位置 | 适用 |
 | --- | --- | --- |
-| RDK S100P 四目 OG02B10 驱动 | [四目 OG02B10 驱动包](GMSL/RDK%20S100P/四目og02b10/) | D-Robotics RDK S100P V1P0 四路彩色出流（V4L2 相机栈，卸载默认 HBN 栈） |
+| RDK S100P 四目 OG02B10 驱动 | [四目 OG02B10 驱动包](GMSL/RDK%20S100P/四目og02b10/) | D-Robotics RDK S100P V1P0 四路 OG02B10 出流（1600×1302 NV16，V4L2 相机栈，卸载默认 HBN 栈） |
+| RDK S100P 四目 ISX031 驱动 | [四目 ISX031 驱动包](GMSL/RDK%20S100P/四目isx031/) | D-Robotics RDK S100P V1P0 四路 ISX031 出流（1920×1536 NV16，V4L2 相机栈，卸载默认 HBN 栈） |
 
 下载/克隆后先校验：
 
 ```bash
 cd "GMSL/RDK S100P/四目og02b10"
+sha256sum -c checksums.txt
+
+cd "../四目isx031"
 sha256sum -c checksums.txt
 ```
 
@@ -48,7 +52,8 @@ sha256sum -c checksums.txt
 
 | 平台 | 接口 | 相机模组 | 说明 |
 | --- | --- | --- | --- |
-| D-Robotics RDK S100P V1P0 | GMSL | 四目 OG02B10 | [四路彩色驱动包](GMSL/RDK%20S100P/四目og02b10/)（3 个内核模块 + 整板 DTB + HBN→V4L2 切换脚本） |
+| D-Robotics RDK S100P V1P0 | GMSL | 四目 OG02B10 | [四路 OG02B10 驱动包](GMSL/RDK%20S100P/四目og02b10/)（3 个内核模块 + 整板 DTB + HBN→V4L2 切换脚本，1600×1302 NV16） |
+| D-Robotics RDK S100P V1P0 | GMSL | 四目 ISX031 | [四路 ISX031 驱动包](GMSL/RDK%20S100P/四目isx031/)（3 个内核模块 + 整板 DTB + HBN→V4L2 切换脚本，1920×1536 NV16） |
 | D-Robotics RDK S600 | — | — | 暂未发布 |
 | RLINK | — | — | 暂未发布 |
 
@@ -58,9 +63,11 @@ sha256sum -c checksums.txt
 预检脚本、文档与 `checksums.txt`，不包含源码、内部头文件、测试、构建脚本、SDK、
 ROS2 节点、深度算法或标定文件。
 
-RDK S100P 四目 OG02B10 采用 V4L2 相机栈出流（四路 1600×1302 NV16）；系统默认启动
-HBN 相机栈，安装重启后需运行 `driver/load_modules.sh` 停止 `isp_service`、卸载
-HBN 模块并加载 V4L2 模块。**每次重启后都需要运行一次。**
+RDK S100P 四目 OG02B10 采用 V4L2 相机栈出流（四路 1600×1302 NV16），四目 ISX031
+采用 V4L2 相机栈出流（四路 1920×1536 NV16）；系统默认启动 HBN 相机栈，安装重启后
+需运行 `driver/load_modules.sh` 停止 `isp_service`、卸载 HBN 模块并加载 V4L2 模块。
+**每次重启后都需要运行一次。** 两个包的整板 DTB 都会替换
+`/boot/hobot/rdk-s100p-v1p0.dtb`，不能同时安装，切换相机模组时先回滚旧包再装新包。
 
 ---
 
@@ -198,18 +205,156 @@ sysfs bind/unbind；重启后系统恢复默认 HBN 相机栈。
 
 ---
 
+## 快速开始：RDK S100P GMSL 四目 ISX031
+
+以下流程在 D-Robotics RDK S100P V1P0 上实测通过。
+
+### 0. 系统要求
+
+| 项 | 版本 |
+|---|---|
+| 平台 | D-Robotics RDK S100P V1P0 |
+| 系统 | Ubuntu 22.04（验证环境 22.04.5 LTS） |
+| 内核 | `6.1.158-rt58-DR-4.0.5-2608111109-g7bb74b-dirty-gd7fa6f-dirty` |
+| 系统包 | `hobot-camera`、`hobot-configs`、`hobot-multimedia` 均为 `4.0.5-*` |
+| 架构 | aarch64 |
+
+> 本包 `.ko` 与 OG02B10 包使用同一套 SDK 4.0.5 源码树构建/签名，vermagic 构建号
+> `...2610141148...`，依赖 D-Robotics 厂商 PKCS#7 签名和内核的 vermagic 宽松策略
+> 加载；内核或系统包变化后必须重新构建并上板验证。详见
+> [docs/VERSION.md](GMSL/RDK%20S100P/四目isx031/docs/VERSION.md)。
+
+### 1. 获取代码
+
+```bash
+git clone https://github.com/zsibot-camera/d-robotics-camera-drivers.git
+cd "d-robotics-camera-drivers/GMSL/RDK S100P/四目isx031"
+```
+
+### 2. 环境预检
+
+```bash
+chmod +x preflight.sh driver/install.sh driver/load_modules.sh driver/uninstall.sh
+sha256sum -c checksums.txt
+./preflight.sh
+sudo ./driver/install.sh --check
+```
+
+`preflight.sh` 和 `install.sh --check` 均为只读。安装前出现“尚未安装”“HBN 正在
+运行”“尚无 /dev/video*”“运行态 DTB 参数为旧值”等 WARN 属正常，不应有 FAIL。
+
+### 3. 安装驱动
+
+```bash
+sudo ./driver/install.sh
+sudo reboot
+```
+
+安装脚本会备份已有模块/DTB 到 `driver/backup/<时间戳>/` 与
+`driver/backup/pre-install/`，安装 `max96712.ko`、`max96717.ko`、`isx031.ko` 到
+`/lib/modules/6.1.158-rt58-DR-4.0.5-2608111109-g7bb74b-dirty-gd7fa6f-dirty/updates/`，
+并替换 `/boot/hobot/rdk-s100p-v1p0.dtb`，执行 `depmod -a`。脚本不修改 extlinux，
+不加载/卸载模块。
+
+> 本包 DTB 是整板 DTB（含四目 ISX031 节点及 I2C0/HDMI/POC 板级调整），
+> SHA256 `22c7cb22c7bbf2e61cc39c7b9f03dad2000fe579579c77cfc623807e467b46dc`。
+> 相对系统镜像 DTB 的关键改动是 `phy_speed` 1200→2500、MIPI `lane-rate`
+> 4800→10000、3 Gbps GMSL 与串行器 `init-addr=0x40`；旧参数会触发 CIM
+> `height error vcnt1024`。目标板如有其他自定义设备树修改，请先合并后使用
+> `sudo ./driver/install.sh --no-dtb`。系统镜像 DTB 本身也含旧版 ISX031 节点，
+> 首次安装前的 `pre-install/` 快照不一定是“无相机节点”的 DTB。
+
+### 4. 重启后卸载 HBN 并加载 V4L2 相机栈
+
+重启后执行（**每次重启后都要执行**）：
+
+```bash
+cd "d-robotics-camera-drivers/GMSL/RDK S100P/四目isx031"
+sudo ./driver/load_modules.sh
+```
+
+脚本流程与 OG02B10 包一致，差异为 sensor 模块是 `isx031`、等待 4 个 `isx031`
+subdev 绑定和 4 个 1920×1536 NV16 节点就绪。就绪状态下再次运行会直接跳过切换，
+不会重载模块。
+
+### 5. 验证四路出流
+
+```bash
+for d in /dev/video2 /dev/video3 /dev/video4 /dev/video5; do
+    v4l2-ctl -d "$d" --get-fmt-video
+done
+```
+
+期望每路 `1920x1536`、`NV16`、`Bytes per Line 1920`、`Size Image 5898240`。
+`/dev/video0`、`/dev/video1` 是未使用的 `cim0`/`cim1` 节点，不要用于采集。
+
+并发采集各 30 帧（必须显式带 `--set-fmt-video`）：
+
+```bash
+for i in 2 3 4 5; do
+    v4l2-ctl -d "/dev/video$i" \
+        --set-fmt-video=width=1920,height=1536,pixelformat=NV16 \
+        --stream-mmap --stream-count=30 --stream-to="/tmp/cam$i.raw" &
+done
+wait
+ls -l /tmp/cam*.raw
+```
+
+每帧 5,898,240 字节，30 帧 = 176,947,200 字节；四路内容应互不相同。缺少
+`--set-fmt-video` 会导致 `VIDIOC_REQBUFS returned -1 (Invalid argument)`。
+开流第 0 帧四路均为黑帧（Y=16、UV=128），第 1 帧起正常，应用应丢弃首帧。
+测帧率请用 `--stream-to=/dev/null`（四路并发 300 帧实测约 10.2–11.2 秒，
+29.86–30.00 fps）；4×300 帧写文件约 7.08 GB，会受板载存储带宽限制掉到约 2.4 fps，
+不是相机帧率。
+
+### 6. 节点映射与触发
+
+| 链路 | 串行器运行地址 | V4L2 subdev | VC | devnode |
+|---|---|---|---|---|
+| A（link0） | `3-0040` | `isx031 3-0034` | 0 | `/dev/video2` |
+| B（link1） | `3-0042` | `isx031 3-0035` | 1 | `/dev/video3` |
+| C（link2） | `3-0043` | `isx031 3-0036` | 2 | `/dev/video4` |
+| D（link3） | `3-0044` | `isx031 3-0037` | 3 | `/dev/video5` |
+
+映射以 `media-ctl -p -d /dev/media0` 为准。4 个 MAX96717 的 `init-addr` 均为
+`0x40`，探测后运行地址为 `0x40/0x42/0x43/0x44`；ISX031 实际 I2C 地址 `0x1a`，
+四颗共用。MAX96712 使用 LPWM0 channel 2 产生约 30 Hz 触发（33,333,000 ns /
+10,000 ns），经 GMSL2 backchannel 下发到 4× MAX96717 MFP8（`mfp-trigger=8`）。
+
+### 7. 回滚
+
+```bash
+sudo ./driver/uninstall.sh
+sudo reboot
+```
+
+优先用 `driver/backup/pre-install/` 恢复模块和 DTB；没有快照时用最近一次
+`driver/backup/<时间戳>/`，都没有时删除本包安装的 3 个模块。脚本不 `rmmod`、不做
+sysfs bind/unbind；重启后系统恢复默认 HBN 相机栈。回滚到系统镜像 DTB 后该 DTB
+仍带旧版 ISX031 节点（1200/4800 参数），只适合 HBN 默认栈，重新用 V4L2 出流需
+重新安装本包。
+
+---
+
 ## 常见问题
+
+> 下表采集格式/模块名按包区分：**OG02B10** 为 `1600x1302 NV16`（4,166,400 B/帧，
+> 模块 `og02b10`）；**ISX031** 为 `1920x1536 NV16`（5,898,240 B/帧，模块 `isx031`）。
+> 两个包的整板 DTB 不能同时安装。
 
 | 现象 | 处理 |
 |---|---|
 | 重启后没有 `/dev/video2..5` | 没有运行 `sudo ./driver/load_modules.sh`；每次重启后都要执行 |
-| `v4l2-ctl` 报 `VIDIOC_REQBUFS -1 (Invalid argument)` | 缺少 `--set-fmt-video=width=1600,height=1302,pixelformat=NV16` |
+| `v4l2-ctl` 报 `VIDIOC_REQBUFS -1 (Invalid argument)` | 缺少对应包的 `--set-fmt-video`：OG02B10 用 `width=1600,height=1302,pixelformat=NV16`，ISX031 用 `width=1920,height=1536,pixelformat=NV16` |
 | 运行中重载 V4L2 模块后无节点，dmesg 报 `gdc ... error -17` | 平台设备 sysfs 残留；`sudo reboot` 后重跑 `load_modules.sh`，不要运行中重载 |
 | 模块无法加载/签名错误 | 检查 `uname -r`、`modinfo -F vermagic/sig_key`；不要 `--force` 硬装；换内核需重编 |
 | 只有部分相机节点 | 查 dmesg `link 0x1/0x2/0x4/0x8 locked`、供电/线束；不要手工重载 serdes 或 sysfs bind/unbind |
 | 重启后 eth0 链路 Up 但无数据 | 板级偶发 SGMII 启动竞争；串口执行 `sudo ip link set eth0 down; sleep 1; sudo ip link set eth0 up` |
-| 开机日志 `og02b10_init parse dt failed` | HBN 启动阶段 udev 自动加载的预期噪声；运行 `load_modules.sh` 后正常 |
+| 开机日志 `og02b10_init parse dt failed` / `isx031_init parse dt failed` | HBN 启动阶段 udev 自动加载的预期噪声；运行 `load_modules.sh` 后正常 |
 | `/dev/video0/1` 无有效格式 | 未使用的 `cim0`/`cim1` 节点，使用 `/dev/video2..5` |
+| ISX031 取流 dmesg 报 `cim4 ipi0 height error vcnt1024` / `ipi_drop` / `bndry_frm_fatal` | 运行态 DTB 仍是旧的 `phy_speed=1200` / `lane-rate=4800`；重新安装 ISX031 包 DTB 并重启 |
+| ISX031 开流首帧全黑（Y=16、UV=128），后续正常 | 四路共同的启动现象；图像统计/算法输入丢弃首帧 |
+| ISX031 4×300 帧写文件只有约 2.4 fps，dmesg 报 `request buffer fail` | 7.08 GB 写盘回压，不是相机帧率；用 `--stream-to=/dev/null` 测帧率或只落盘 30 帧 |
 
 每个驱动目录的 `README.md` 和 `driver/README.md` 提供更完整的排障说明与验证证据。
 
